@@ -2,6 +2,7 @@
 
 #include <LayerShellQt/Window>
 #include <QBackingStore>
+#include <QCloseEvent>
 #include <QEvent>
 #include <QPainter>
 #include <QScreen>
@@ -72,8 +73,9 @@ void BorderSurface::resizeEvent(QResizeEvent *)
 
 void BorderSurface::closeEvent(QCloseEvent *event)
 {
-    qWarning() << "Compositor dismissed a border edge.";
     QWindow::closeEvent(event);
+    if (event->isAccepted() && isVisible())
+        emit dismissed();
 }
 
 void BorderSurface::render()

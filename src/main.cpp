@@ -89,19 +89,19 @@ int main(int argc, char **argv)
     if (signalFd < 0)
         return startupError(1, QStringLiteral("Could not initialize shutdown signal handling."));
 
-    std::unique_ptr<QLockFile> lock;
-    if (!preview) {
-        const auto name = QCryptographicHash::hash(display.toUtf8(), QCryptographicHash::Sha256).toHex();
-        const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
-        lock = std::make_unique<QLockFile>(runtime + QStringLiteral("/vpn-border-") + QString::fromLatin1(name)
-                                           + QStringLiteral(".lock"));
-        lock->setStaleLockTime(0);
-        if (!lock->tryLock()) {
-            close(signalFd);
-            if (lock->error() == QLockFile::LockFailedError)
-                return startupError(configError, QStringLiteral("vpn-border is already running on this Wayland display."));
-            return startupError(1, QStringLiteral("Could not create the vpn-border runtime lock."));
+    const auto name = QCryptographicHash::hash(display.toUtf8(), QCryptographicHash::Sha256).toHex();
+    const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    const auto lockPrefix = preview ? QStringLiteral("/vpn-border-preview-") : QStringLiteral("/vpn-border-");
+    QLockFile lock(runtime + lockPrefix + QString::fromLatin1(name) + QStringLiteral(".lock"));
+    lock.setStaleLockTime(0);
+    if (!lock.tryLock()) {
+        close(signalFd);
+        if (lock.error() == QLockFile::LockFailedError) {
+            return startupError(configError, preview
+                ? QStringLiteral("A vpn-border preview is already running on this Wayland display.")
+                : QStringLiteral("vpn-border is already running on this Wayland display."));
         }
+        return startupError(1, QStringLiteral("Could not create the vpn-border runtime lock."));
     }
 
     qputenv("QT_QPA_PLATFORM", "wayland");
@@ -131,6 +131,9 @@ int main(int argc, char **argv)
     } else {
         monitor = std::make_unique<VpnMonitor>(std::get<Config>(config).vpnUuid);
         QObject::connect(monitor.get(), &VpnMonitor::visibilityChanged, &borders, &BorderManager::setVisible);
+        QObject::connect(monitor.get(), &VpnMonitor::configurationError, &app, [](const QString &message) {
+            QCoreApplication::exit(startupError(configError, message));
+        });
         monitor->start();
     }
     const int exitCode = app.exec();

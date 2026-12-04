@@ -2,10 +2,18 @@
 #include "border_surface.h"
 
 #include <QGuiApplication>
+#include <QPointer>
 #include <QScreen>
+#include <QTimer>
 #include <algorithm>
 #include <cstring>
 #include <wayland-client.h>
+
+namespace {
+constexpr std::array edges{Qt::TopEdge, Qt::BottomEdge, Qt::LeftEdge, Qt::RightEdge};
+constexpr std::array reopenDelaysMs{100, 500, 2000};
+constexpr int stableSurfaceMs = 10000;
+}
 
 bool waylandSupportsLayerShell()
 {
@@ -53,12 +61,12 @@ void BorderManager::setVisible(bool visible)
         return;
 
     m_visible = visible;
-    if (visible && m_appearance.opacity > 0) {
+    if (visible) {
         const auto screens = QGuiApplication::screens();
         for (auto *screen : screens)
             addScreen(screen);
     } else {
-        for (const auto &[screen, edges] : m_screens)
+        for (const auto &[screen, surfaces] : m_screens)
             screen->disconnect(this);
         m_screens.clear();
     }
@@ -66,10 +74,11 @@ void BorderManager::setVisible(bool visible)
 
 void BorderManager::addScreen(QScreen *screen)
 {
-    if (!m_visible || m_appearance.opacity == 0 || m_screens.contains(screen))
+    if (!m_visible || m_screens.contains(screen))
         return;
     const auto *wayland = screen->nativeInterface<QNativeInterface::QWaylandScreen>();
-    if (!wayland || !wayland->output()) // Qt can expose a placeholder when no outputs exist.
+    // On Wayland, Qt can expose a placeholder when no outputs exist.
+    if (qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>() && (!wayland || !wayland->output()))
         return;
 
     m_screens.try_emplace(screen);
@@ -80,25 +89,69 @@ void BorderManager::addScreen(QScreen *screen)
 void BorderManager::updateScreen(QScreen *screen)
 {
     auto &surfaces = m_screens.at(screen);
-    const auto size = screen->size();
-    const int limit = (std::min(size.width(), size.height()) - 1) / 2;
-    if (limit < 1) {
+    const int thickness = thicknessFor(screen);
+    if (thickness < 1) {
         qWarning() << "Output is too small for four border edges:" << screen->name();
         surfaces = {};
         return;
     }
 
-    const int thickness = std::min(m_appearance.thickness, limit);
-    auto color = m_appearance.color;
-    color.setAlphaF(m_appearance.opacity);
-    static constexpr std::array edges{Qt::TopEdge, Qt::BottomEdge, Qt::LeftEdge, Qt::RightEdge};
     for (std::size_t i = 0; i < edges.size(); ++i) {
-        auto &surface = surfaces[i];
-        if (!surface || !surface->isVisible()) {
-            surface = std::make_unique<BorderSurface>(screen, edges[i], color, thickness);
-            surface->show();
-        } else {
-            surface->setThickness(thickness);
+        auto &edge = surfaces[i];
+        if (!edge.surface) {
+            edge.dismissals = 0;
+            openEdge(screen, i, edge, thickness);
+        } else if (edge.surface->isVisible()) {
+            edge.surface->setThickness(thickness);
         }
     }
+}
+
+int BorderManager::thicknessFor(QScreen *screen) const
+{
+    const auto size = screen->size();
+    const int limit = (std::min(size.width(), size.height()) - 1) / 2;
+    return std::min(m_appearance.thickness, limit);
+}
+
+void BorderManager::openEdge(QScreen *screen, std::size_t index, Edge &edge, int thickness)
+{
+    auto color = m_appearance.color;
+    color.setAlphaF(m_appearance.opacity);
+    edge.surface = std::make_unique<BorderSurface>(screen, edges[index], color, thickness);
+    connect(edge.surface.get(), &BorderSurface::dismissed, this, [this, screen, index] {
+        edgeDismissed(screen, index);
+    });
+    edge.opened.start();
+    edge.surface->show();
+}
+
+void BorderManager::edgeDismissed(QScreen *screen, std::size_t index)
+{
+    auto &edge = m_screens.at(screen)[index];
+    if (edge.opened.hasExpired(stableSurfaceMs))
+        edge.dismissals = 0;
+
+    const bool retry = edge.dismissals < reopenDelaysMs.size();
+    const int delay = retry ? reopenDelaysMs[edge.dismissals++] : 0;
+    const QPointer<BorderSurface> dismissed(edge.surface.get());
+    // QWindow destroys the native window after closeEvent returns. A weak window
+    // reference also invalidates this work when an output or border is torn down.
+    QTimer::singleShot(delay, this, [this, screen, index, dismissed, retry] {
+        const auto output = m_screens.find(screen);
+        if (!m_visible || !dismissed || output == m_screens.end())
+            return;
+        auto &current = output->second[index];
+        if (current.surface.get() != dismissed || dismissed->isVisible())
+            return;
+
+        current.surface.reset();
+        if (!retry) {
+            qWarning() << "Compositor repeatedly dismissed a border edge. Waiting for an output or visibility change.";
+            return;
+        }
+        const int thickness = thicknessFor(screen);
+        if (thickness > 0)
+            openEdge(screen, index, current, thickness);
+    });
 }

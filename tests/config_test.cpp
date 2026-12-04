@@ -52,11 +52,11 @@ private slots:
         QCOMPARE(defaults.thickness, 3);
         QCOMPARE(defaults.opacity, 1.0);
 
-        writeConfig(path, "[border]\nthickness=64\nopacity=0\n");
+        writeConfig(path, "[border]\nthickness=64\nopacity=0.004\n");
         const auto preview = loadConfig(path, true, true);
         QVERIFY(std::holds_alternative<Config>(preview));
         QCOMPARE(std::get<Config>(preview).border.thickness, 64);
-        QCOMPARE(std::get<Config>(preview).border.opacity, 0.0);
+        QCOMPARE(std::get<Config>(preview).border.opacity, 0.004);
 
         writeConfig(path, "[vpn]\nuuid=00000000-0000-0000-0000-000000000000\n");
         QVERIFY(std::holds_alternative<Config>(loadConfig(path, true, true)));
@@ -78,6 +78,8 @@ private slots:
         QTest::newRow("large thickness") << QByteArray("[border]\nthickness=65\n") << QStringLiteral("thickness") << true;
         QTest::newRow("fractional thickness") << QByteArray("[border]\nthickness=3.5\n") << QStringLiteral("thickness") << true;
         QTest::newRow("negative opacity") << QByteArray("[border]\nopacity=-0.1\n") << QStringLiteral("opacity") << true;
+        QTest::newRow("zero opacity") << QByteArray("[border]\nopacity=0\n") << QStringLiteral("opacity") << true;
+        QTest::newRow("below one alpha step") << QByteArray("[border]\nopacity=0.0001\n") << QStringLiteral("opacity") << true;
         QTest::newRow("high opacity") << QByteArray("[border]\nopacity=1.1\n") << QStringLiteral("opacity") << true;
         QTest::newRow("nonfinite opacity") << QByteArray("[border]\nopacity=nan\n") << QStringLiteral("opacity") << true;
         QTest::newRow("invalid ini") << QByteArray("[border\nthickness=3\n") << QStringLiteral("parse") << true;

@@ -57,8 +57,9 @@ std::variant<Config, QString> loadConfig(const QString &path, bool preview, bool
     if (settings.contains(QStringLiteral("border/opacity"))) {
         bool ok = false;
         const auto opacity = settings.value(QStringLiteral("border/opacity")).toString().toDouble(&ok);
-        if (!ok || !std::isfinite(opacity) || opacity < 0.0 || opacity > 1.0)
-            return error(QStringLiteral("Set [border] opacity to a number from 0 to 1."));
+        // Keep at least one alpha step in the 8-bit Wayland raster buffer.
+        if (!ok || !std::isfinite(opacity) || opacity < 1.0 / 255.0 || opacity > 1.0)
+            return error(QStringLiteral("Set [border] opacity to a number from 1/255 to 1 (for example 0.004 or 0.5)."));
         config.border.opacity = opacity;
     }
     if (settings.status() != QSettings::NoError)

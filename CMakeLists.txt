@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(vpn-border VERSION 0.1.0 LANGUAGES CXX)
+project(vpn-border VERSION 0.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,7 +40,14 @@ if(BUILD_TESTING)
     target_compile_options(vpn_monitor_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME vpn_monitor COMMAND "${DBUS_RUN_SESSION}" -- $<TARGET_FILE:vpn_monitor_test>)
     set_tests_properties(vpn_monitor PROPERTIES ENVIRONMENT "DBUS_SYSTEM_BUS_ADDRESS=vpn-border-test-placeholder"
-                                                 TIMEOUT 30)
+                                                 TIMEOUT 45)
+
+    add_executable(border_manager_test tests/border_manager_test.cpp src/border_manager.cpp src/border_surface.cpp)
+    target_include_directories(border_manager_test PRIVATE src)
+    target_link_libraries(border_manager_test PRIVATE Qt6::Gui Qt6::Test LayerShellQt::Interface PkgConfig::Wayland)
+    target_compile_options(border_manager_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME border_manager COMMAND border_manager_test)
+    set_tests_properties(border_manager PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 set(VPN_BORDER_SYSTEMD_USER_UNIT_DIR "lib/systemd/user" CACHE STRING

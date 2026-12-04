@@ -8,10 +8,15 @@ class QBackingStore;
 namespace LayerShellQt { class Window; }
 
 class BorderSurface final : public QWindow {
+    Q_OBJECT
+
 public:
     BorderSurface(QScreen *screen, Qt::Edge edge, QColor color, int thickness);
     ~BorderSurface() override;
     void setThickness(int thickness);
+
+signals:
+    void dismissed();
 
 protected:
     bool event(QEvent *event) override;
