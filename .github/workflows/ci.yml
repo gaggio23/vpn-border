@@ -1,0 +1,28 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  arch-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      # archlinux/archlinux:base-20261204.0.634441 (x86_64)
+      image: archlinux/archlinux@sha256:4c59d550369d8fc15ae44610aaec55b320241f71269c8d849efc715398d48971
+    steps:
+      - name: Install build dependencies from the Arch Linux Archive
+        run: |
+          printf '%s\n' 'Server = https://archive.archlinux.org/repos/2026/12/04/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman -Syu --noconfirm --needed cmake gcc make git pkgconf dbus qt6-base qt6-wayland layer-shell-qt wayland
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 2

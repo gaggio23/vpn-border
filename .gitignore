@@ -1,0 +1,8 @@
+/build/
+/build-*/
+/config.ini
+/config/config.ini
+/packaging/src/
+/packaging/pkg/
+/packaging/vpn-border-*.tar.gz
+/packaging/*.pkg.tar.*

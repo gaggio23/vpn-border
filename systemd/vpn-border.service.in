@@ -1,0 +1,17 @@
+[Unit]
+Description=Draw a monitor border while a configured NetworkManager VPN is active
+PartOf=graphical-session.target
+After=graphical-session-pre.target plasma-kwin_wayland.service plasma-login-kwin_wayland.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=exec
+ExecStart="@CMAKE_INSTALL_FULL_BINDIR@/vpn-border"
+Restart=on-failure
+RestartSec=3s
+RestartPreventExitStatus=2 69 78
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

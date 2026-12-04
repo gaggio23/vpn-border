@@ -1,0 +1,7 @@
+[vpn]
+uuid=00000000-0000-0000-0000-000000000000
+
+[border]
+color=#FFB74D
+thickness=3
+opacity=1.0
