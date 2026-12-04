@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.2 (unreleased)
+## 0.1.3 (unreleased)
+
+- Stabilize one-logical-pixel borders at mixed-scale output seams with transparent inward padding.
+- Queue expose-driven drawing and start preview from the Qt event loop so shutdown signals can be serviced during initialization.
+- Add offscreen pixel checks and a bounded virtual KWin regression for one-, two- and three-pixel strips.
+
+## 0.1.2
 
 - Keep recovering compositor-dismissed edges after the rapid retries, with a delay capped at 60 seconds.
 - Test slow recovery, persistent dismissal, independent edge recovery and cancellation on teardown.

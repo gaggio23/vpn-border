@@ -7,6 +7,7 @@
 #include <QPainter>
 #include <QScreen>
 #include <QSurfaceFormat>
+#include <algorithm>
 
 using LayerWindow = LayerShellQt::Window;
 
@@ -42,11 +43,20 @@ BorderSurface::~BorderSurface() = default;
 
 void BorderSurface::setThickness(int thickness)
 {
-    // LayerShellQt sends zero along the stretched axis so the compositor sizes it.
-    m_layer->setDesiredSize(QSize(thickness, thickness));
+    if (m_thickness == thickness)
+        return;
+    m_thickness = thickness;
+
+    // At a mixed-scale seam KWin can assign a one-pixel surface to either output
+    // as it snaps the geometry. Keep its center farther inside its output and
+    // paint only the outer pixel. LayerShellQt handles the stretched dimension.
+    const int extent = std::max(2, thickness);
+    m_layer->setDesiredSize(QSize(extent, extent));
     // Full-width top and bottom strips own the corners at every opacity.
     if (m_edge == Qt::LeftEdge || m_edge == Qt::RightEdge)
         m_layer->setMargins(QMargins(0, thickness, 0, thickness));
+    if (isExposed())
+        requestUpdate();
 }
 
 bool BorderSurface::event(QEvent *event)
@@ -62,7 +72,9 @@ bool BorderSurface::event(QEvent *event)
 
 void BorderSurface::exposeEvent(QExposeEvent *)
 {
-    render();
+    // Qt Wayland can deliver exposes synchronously inside a scale event.
+    if (isExposed())
+        requestUpdate();
 }
 
 void BorderSurface::resizeEvent(QResizeEvent *)
@@ -94,7 +106,16 @@ void BorderSurface::render()
         QPainter painter(m_backing->paintDevice());
         if (painter.isActive()) {
             painter.setCompositionMode(QPainter::CompositionMode_Source);
-            painter.fillRect(area, m_color);
+            QRect strip = area;
+            switch (m_edge) {
+            case Qt::TopEdge: strip.setHeight(std::min(area.height(), m_thickness)); break;
+            case Qt::BottomEdge: strip.setTop(std::max(area.top(), area.bottom() - m_thickness + 1)); break;
+            case Qt::LeftEdge: strip.setWidth(std::min(area.width(), m_thickness)); break;
+            case Qt::RightEdge: strip.setLeft(std::max(area.left(), area.right() - m_thickness + 1)); break;
+            }
+            if (strip != area)
+                painter.fillRect(area, Qt::transparent);
+            painter.fillRect(strip, m_color);
             painted = true;
         }
     }

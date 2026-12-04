@@ -3,6 +3,7 @@
 
 #include <LayerShellQt/Window>
 #include <QPointer>
+#include <QScreen>
 #include <QTimer>
 #include <QtTest>
 
@@ -68,6 +69,49 @@ private slots:
     void initTestCase()
     {
         QGuiApplication::setQuitOnLastWindowClosed(false);
+    }
+
+    void paintsOnlyTheConfiguredOuterPixels_data()
+    {
+        QTest::addColumn<Qt::Edge>("side");
+        QTest::addColumn<int>("thickness");
+        for (const auto side : {Qt::TopEdge, Qt::BottomEdge, Qt::LeftEdge, Qt::RightEdge}) {
+            for (const int thickness : {1, 2, 3})
+                QTest::addRow("edge %d, thickness %d", int(side), thickness) << side << thickness;
+        }
+    }
+
+    void paintsOnlyTheConfiguredOuterPixels()
+    {
+        QFETCH(Qt::Edge, side);
+        QFETCH(int, thickness);
+        // Inspect only this test window's backing image on Qt's offscreen platform.
+        QCOMPARE(QGuiApplication::platformName(), QStringLiteral("offscreen"));
+        auto *screen = QGuiApplication::primaryScreen();
+        const QColor color(255, 183, 77);
+        BorderSurface surface(screen, side, color, thickness);
+        const int extent = thickness == 1 ? 2 : thickness;
+        QCOMPARE(LayerWindow::get(&surface)->desiredSize(), QSize(extent, extent));
+        const bool horizontal = side == Qt::TopEdge || side == Qt::BottomEdge;
+        const bool reverse = side == Qt::BottomEdge || side == Qt::RightEdge;
+        const QSize size = horizontal ? QSize(12, extent) : QSize(extent, 12);
+        surface.resize(size);
+        surface.show();
+
+        QImage image;
+        QTRY_VERIFY(([&] {
+            image = screen->grabWindow(surface.winId()).toImage();
+            return !image.isNull();
+        })());
+        QCOMPARE(image.size(), size);
+        for (int depth = 0; depth < extent; ++depth) {
+            const int coordinate = reverse ? extent - depth - 1 : depth;
+            const QColor pixel = horizontal ? image.pixelColor(6, coordinate) : image.pixelColor(coordinate, 6);
+            if (depth < thickness)
+                QCOMPARE(pixel, color);
+            else
+                QCOMPARE(pixel.alpha(), 0);
+        }
     }
 
     void restoresOnlyTheClosedEdgeAfterTheCloseEvent()

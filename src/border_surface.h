@@ -29,6 +29,7 @@ private:
 
     Qt::Edge m_edge;
     QColor m_color;
+    int m_thickness = 0;
     LayerShellQt::Window *m_layer;
     std::unique_ptr<QBackingStore> m_backing;
 };

@@ -10,6 +10,7 @@
 #include <QLockFile>
 #include <QSocketNotifier>
 #include <QTextStream>
+#include <QTimer>
 #include <csignal>
 #include <memory>
 #include <sys/signalfd.h>
@@ -127,7 +128,7 @@ int main(int argc, char **argv)
     qInfo().noquote() << "vpn-border" << VPN_BORDER_VERSION << (preview ? "starting in preview mode." : "starting.");
     std::unique_ptr<VpnMonitor> monitor;
     if (preview) {
-        borders.setVisible(true);
+        QTimer::singleShot(0, &borders, [&borders] { borders.setVisible(true); });
     } else {
         monitor = std::make_unique<VpnMonitor>(std::get<Config>(config).vpnUuid);
         QObject::connect(monitor.get(), &VpnMonitor::visibilityChanged, &borders, &BorderManager::setVisible);
