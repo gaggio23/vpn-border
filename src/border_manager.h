@@ -10,6 +10,7 @@
 
 class BorderSurface;
 class QScreen;
+class QTimer;
 
 bool waylandSupportsLayerShell();
 
@@ -22,6 +23,7 @@ public:
 private:
     struct Edge {
         std::unique_ptr<BorderSurface> surface;
+        std::unique_ptr<QTimer> retry;
         QElapsedTimer opened;
         std::size_t dismissals = 0;
     };
@@ -31,7 +33,7 @@ private:
     void updateScreen(QScreen *screen);
     int thicknessFor(QScreen *screen) const;
     void openEdge(QScreen *screen, std::size_t index, Edge &edge, int thickness);
-    void edgeDismissed(QScreen *screen, std::size_t index);
+    void edgeDismissed(QScreen *screen, std::size_t index, BorderSurface *surface);
 
     Appearance m_appearance;
     std::map<QScreen *, Edges> m_screens;

@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.1.2 (unreleased)
+
+- Keep recovering compositor-dismissed edges after the rapid retries, with a delay capped at 60 seconds.
+- Test slow recovery, persistent dismissal, independent edge recovery and cancellation on teardown.
+
+## 0.1.1
 
 - Retry failed D-Bus synchronization with backoff and reconnect after prolonged bus loss.
 - Validate the monitored NetworkManager profile at startup and recheck it after changes.

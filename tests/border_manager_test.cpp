@@ -3,6 +3,7 @@
 
 #include <LayerShellQt/Window>
 #include <QPointer>
+#include <QTimer>
 #include <QtTest>
 
 namespace {
@@ -18,14 +19,45 @@ QList<BorderSurface *> visibleEdges()
     return edges;
 }
 
-BorderSurface *topEdge()
+BorderSurface *horizontalEdge(LayerWindow::Anchor side)
 {
-    const LayerWindow::Anchors top{LayerWindow::AnchorTop, LayerWindow::AnchorLeft, LayerWindow::AnchorRight};
+    const LayerWindow::Anchors anchors{side, LayerWindow::AnchorLeft, LayerWindow::AnchorRight};
     for (auto *edge : visibleEdges()) {
-        if (LayerWindow::get(edge)->anchors() == top)
+        if (LayerWindow::get(edge)->anchors() == anchors)
             return edge;
     }
     return nullptr;
+}
+
+BorderSurface *topEdge()
+{
+    return horizontalEdge(LayerWindow::AnchorTop);
+}
+
+QList<QTimer *> activeRetries(const BorderManager &manager)
+{
+    auto timers = manager.findChildren<QTimer *>(Qt::FindDirectChildrenOnly);
+    timers.removeIf([](const QTimer *timer) { return !timer->isActive(); });
+    return timers;
+}
+
+bool dismiss(BorderManager &manager, BorderSurface *edge)
+{
+    if (!edge || !edge->close())
+        return false;
+    QCoreApplication::sendPostedEvents(&manager, QEvent::MetaCall);
+    return true;
+}
+
+bool beginSlowRecovery(BorderManager &manager)
+{
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        if (!dismiss(manager, topEdge()) || !QTest::qWaitFor([] { return topEdge() != nullptr; }, 3500))
+            return false;
+    }
+
+    QTest::ignoreMessage(QtWarningMsg, "Compositor repeatedly dismissed a border edge. Retrying with backoff.");
+    return dismiss(manager, topEdge());
 }
 }
 
@@ -43,6 +75,7 @@ private slots:
         BorderManager manager(Appearance{});
         manager.setVisible(true);
         QCOMPARE(visibleEdges().size(), 4);
+        QVERIFY(activeRetries(manager).isEmpty());
         const QPointer<BorderSurface> original(topEdge());
         QVERIFY(original);
         auto others = visibleEdges();
@@ -55,6 +88,7 @@ private slots:
         QTRY_COMPARE(visibleEdges().size(), 4);
         QVERIFY(original.isNull());
         QVERIFY(topEdge());
+        QVERIFY(activeRetries(manager).isEmpty());
         for (auto *edge : others)
             QVERIFY(visibleEdges().contains(edge));
     }
@@ -80,41 +114,95 @@ private slots:
         QVERIFY(visibleEdges().isEmpty());
     }
 
-    void stopsRecreatingAfterRepeatedDismissals()
+    void restoresAfterTheRapidRetryBudget()
     {
         BorderManager manager(Appearance{});
         manager.setVisible(true);
-        for (int i = 0; i < 3; ++i) {
-            auto *edge = topEdge();
-            QVERIFY(edge);
-            QVERIFY(edge->close());
-            QCOMPARE(visibleEdges().size(), 3);
-            QTRY_COMPARE(visibleEdges().size(), 4);
-        }
-
-        QTest::ignoreMessage(QtWarningMsg, "Compositor repeatedly dismissed a border edge. Waiting for an output or visibility change.");
-        const QPointer<BorderSurface> last(topEdge());
-        QVERIFY(last);
-        QVERIFY(last->close());
-        QTRY_VERIFY(last.isNull());
-        QTest::qWait(250);
+        QVERIFY(beginSlowRecovery(manager));
         QCOMPARE(visibleEdges().size(), 3);
-        manager.setVisible(false);
-        manager.setVisible(true);
-        QCOMPARE(visibleEdges().size(), 4);
+        const auto retries = activeRetries(manager);
+        QCOMPARE(retries.size(), 1);
+        QCOMPARE(retries.front()->interval(), 5000);
+
+        QTRY_COMPARE_WITH_TIMEOUT(visibleEdges().size(), 4, 6500);
+        const QPointer<BorderSurface> restored(topEdge());
+        QVERIFY(restored);
+        QTest::qWait(250);
+        QCOMPARE(restored, topEdge());
+        QVERIFY(activeRetries(manager).isEmpty());
     }
 
-    void dropsQueuedWorkWhenTheOutputIsRemoved()
+    void backsOffDuringPersistentRejection()
     {
         BorderManager manager(Appearance{});
         manager.setVisible(true);
-        auto *edge = topEdge();
-        QVERIFY(edge);
-        auto *screen = edge->screen();
-        QVERIFY(edge->close());
-        qGuiApp->screenRemoved(screen);
+        QVERIFY(beginSlowRecovery(manager));
         QTest::qWait(250);
+        QVERIFY(!topEdge());
+
+        for (const int delay : {5000, 10000, 20000, 40000, 60000, 60000}) {
+            const auto retries = activeRetries(manager);
+            QCOMPARE(retries.size(), 1);
+            auto *retry = retries.front();
+            QCOMPARE(retry->interval(), delay);
+            QVERIFY(retry->isSingleShot());
+
+            // Advance this checked timer without waiting through the full backoff.
+            retry->start(0);
+            QTRY_VERIFY(topEdge());
+            QVERIFY(dismiss(manager, topEdge()));
+        }
+    }
+
+    void cancelsSlowRecoveryOnTeardown_data()
+    {
+        QTest::addColumn<QString>("action");
+        QTest::newRow("VPN disconnected") << QStringLiteral("hide");
+        QTest::newRow("output removed") << QStringLiteral("remove");
+        QTest::newRow("application shutdown") << QStringLiteral("shutdown");
+    }
+
+    void cancelsSlowRecoveryOnTeardown()
+    {
+        QFETCH(QString, action);
+        auto manager = std::make_unique<BorderManager>(Appearance{});
+        manager->setVisible(true);
+        QVERIFY(beginSlowRecovery(*manager));
+        const auto retries = activeRetries(*manager);
+        QCOMPARE(retries.size(), 1);
+        const QPointer<QTimer> retry(retries.front());
+
+        if (action == QStringLiteral("hide"))
+            manager->setVisible(false);
+        else if (action == QStringLiteral("remove"))
+            qGuiApp->screenRemoved(QGuiApplication::primaryScreen());
+        else
+            manager.reset();
+
+        QVERIFY(retry.isNull());
         QVERIFY(visibleEdges().isEmpty());
+    }
+
+    void recoversMultipleEdgesIndependently()
+    {
+        BorderManager manager(Appearance{});
+        manager.setVisible(true);
+        QVERIFY(beginSlowRecovery(manager));
+        const auto retries = activeRetries(manager);
+        QCOMPARE(retries.size(), 1);
+        auto *topRetry = retries.front();
+        const auto bottomEdge = [] { return horizontalEdge(LayerWindow::AnchorBottom); };
+        QVERIFY(dismiss(manager, bottomEdge()));
+        QCOMPARE(activeRetries(manager).size(), 2);
+
+        QTRY_VERIFY(bottomEdge());
+        const QPointer<BorderSurface> bottom(bottomEdge());
+        QVERIFY(!topEdge());
+        QCOMPARE(activeRetries(manager), QList<QTimer *>{topRetry});
+        topRetry->start(0);
+        QTRY_COMPARE(visibleEdges().size(), 4);
+        QCOMPARE(bottom, bottomEdge());
+        QVERIFY(activeRetries(manager).isEmpty());
     }
 };
 

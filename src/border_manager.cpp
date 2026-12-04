@@ -11,7 +11,8 @@
 
 namespace {
 constexpr std::array edges{Qt::TopEdge, Qt::BottomEdge, Qt::LeftEdge, Qt::RightEdge};
-constexpr std::array reopenDelaysMs{100, 500, 2000};
+constexpr std::array reopenDelaysMs{100, 500, 2000, 5000, 10000, 20000, 40000, 60000};
+constexpr std::size_t rapidReopenAttempts = 3;
 constexpr int stableSurfaceMs = 10000;
 }
 
@@ -99,8 +100,8 @@ void BorderManager::updateScreen(QScreen *screen)
     for (std::size_t i = 0; i < edges.size(); ++i) {
         auto &edge = surfaces[i];
         if (!edge.surface) {
-            edge.dismissals = 0;
-            openEdge(screen, i, edge, thickness);
+            if (!edge.retry || !edge.retry->isActive())
+                openEdge(screen, i, edge, thickness);
         } else if (edge.surface->isVisible()) {
             edge.surface->setThickness(thickness);
         }
@@ -119,39 +120,42 @@ void BorderManager::openEdge(QScreen *screen, std::size_t index, Edge &edge, int
     auto color = m_appearance.color;
     color.setAlphaF(m_appearance.opacity);
     edge.surface = std::make_unique<BorderSurface>(screen, edges[index], color, thickness);
-    connect(edge.surface.get(), &BorderSurface::dismissed, this, [this, screen, index] {
-        edgeDismissed(screen, index);
-    });
+    const QPointer<BorderSurface> surface(edge.surface.get());
+    // Let QWindow finish closing before releasing the dismissed window and backing store.
+    connect(surface, &BorderSurface::dismissed, this, [this, screen, index, surface] {
+        if (surface)
+            edgeDismissed(screen, index, surface);
+    }, Qt::QueuedConnection);
     edge.opened.start();
     edge.surface->show();
 }
 
-void BorderManager::edgeDismissed(QScreen *screen, std::size_t index)
+void BorderManager::edgeDismissed(QScreen *screen, std::size_t index, BorderSurface *surface)
 {
-    auto &edge = m_screens.at(screen)[index];
+    const auto output = m_screens.find(screen);
+    if (!m_visible || output == m_screens.end())
+        return;
+    auto &edge = output->second[index];
+    if (edge.surface.get() != surface || surface->isVisible())
+        return;
+
     if (edge.opened.hasExpired(stableSurfaceMs))
         edge.dismissals = 0;
+    if (edge.dismissals == rapidReopenAttempts)
+        qWarning() << "Compositor repeatedly dismissed a border edge. Retrying with backoff.";
+    const int delay = reopenDelaysMs[edge.dismissals];
+    edge.dismissals = std::min(edge.dismissals + 1, reopenDelaysMs.size() - 1);
+    edge.surface.reset();
 
-    const bool retry = edge.dismissals < reopenDelaysMs.size();
-    const int delay = retry ? reopenDelaysMs[edge.dismissals++] : 0;
-    const QPointer<BorderSurface> dismissed(edge.surface.get());
-    // QWindow destroys the native window after closeEvent returns. A weak window
-    // reference also invalidates this work when an output or border is torn down.
-    QTimer::singleShot(delay, this, [this, screen, index, dismissed, retry] {
-        const auto output = m_screens.find(screen);
-        if (!m_visible || !dismissed || output == m_screens.end())
-            return;
-        auto &current = output->second[index];
-        if (current.surface.get() != dismissed || dismissed->isVisible())
-            return;
-
-        current.surface.reset();
-        if (!retry) {
-            qWarning() << "Compositor repeatedly dismissed a border edge. Waiting for an output or visibility change.";
-            return;
-        }
-        const int thickness = thicknessFor(screen);
-        if (thickness > 0)
-            openEdge(screen, index, current, thickness);
-    });
+    if (!edge.retry) {
+        edge.retry = std::make_unique<QTimer>(this);
+        edge.retry->setSingleShot(true);
+        // The timer is owned by this edge, so clearing the output or border cancels it.
+        connect(edge.retry.get(), &QTimer::timeout, this, [this, screen, index, &edge] {
+            const int thickness = thicknessFor(screen);
+            if (!edge.surface && thickness > 0)
+                openEdge(screen, index, edge, thickness);
+        });
+    }
+    edge.retry->start(delay);
 }
