@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.3 (unreleased)
+## 0.1.4 (unreleased)
+
+- Give Qt a stable desktop ID before startup and install its hidden desktop entry for XDG Desktop Portal registration.
+
+## 0.1.3
 
 - Stabilize one-logical-pixel borders at mixed-scale output seams with transparent inward padding.
 - Queue expose-driven drawing and start preview from the Qt event loop so shutdown signals can be serviced during initialization.

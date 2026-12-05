@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=vpn-border
+Comment=Draw a monitor border while a configured NetworkManager VPN is active
+Exec="@VPN_BORDER_DESKTOP_EXEC@"
+NoDisplay=true
+Terminal=false

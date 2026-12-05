@@ -106,6 +106,8 @@ int main(int argc, char **argv)
     }
 
     qputenv("QT_QPA_PLATFORM", "wayland");
+    // Qt can register with the desktop portal during platform initialization.
+    QGuiApplication::setDesktopFileName(QStringLiteral(VPN_BORDER_DESKTOP_ID));
     int guiArgc = 1;
     QGuiApplication app(guiArgc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("vpn-border"));

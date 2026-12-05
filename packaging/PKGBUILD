@@ -1,5 +1,5 @@
 pkgname=vpn-border
-pkgver=0.1.3
+pkgver=0.1.4
 pkgrel=1
 pkgdesc='Wayland monitor borders for a configured NetworkManager VPN'
 arch=('x86_64')

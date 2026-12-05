@@ -48,14 +48,17 @@ Restart the application after editing its INI file. Keep your local configuratio
 
 ## Install
 
+The installed `local.vpn_border.desktop` supplies the application ID that Qt registers with XDG Desktop Portal. `NoDisplay=true` keeps the entry out of application menus. Automatic startup uses the systemd user unit. For a build-tree preview, the portal can still report a registration warning if the desktop file is outside its XDG search paths. [XDG Desktop Portal Registry](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.host.portal.Registry.html)
+
 ### User-local install
 
-Configure the prefix at build time so the user unit gets the correct absolute executable path. The unit goes in the systemd user unit search path. A separate `build-local` directory keeps the test build available.
+Configure the prefix at build time so the user unit and desktop entry get the correct absolute executable path. The files go in the systemd user unit and XDG application search paths. A separate `build-local` directory keeps the test build available.
 
 ```bash
 cmake -S . -B build-local -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
   -DCMAKE_INSTALL_PREFIX="$HOME/.local" \
-  -DVPN_BORDER_SYSTEMD_USER_UNIT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/systemd/user"
+  -DVPN_BORDER_SYSTEMD_USER_UNIT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/systemd/user" \
+  -DVPN_BORDER_DESKTOP_ENTRY_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 cmake --build build-local --parallel
 cmake --install build-local
 "$HOME/.local/bin/vpn-border" --preview
@@ -67,9 +70,10 @@ The [PKGBUILD](packaging/PKGBUILD) consumes a local source archive. Its checksum
 
 ```bash
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-  --transform='s|^|vpn-border-0.1.3/|' -cf - \
+  --transform='s|^|vpn-border-0.1.4/|' -cf - \
   CMakeLists.txt LICENSE README.md CHANGELOG.md src tests config/config.ini.example systemd \
-  | gzip -n > packaging/vpn-border-0.1.3.tar.gz
+  packaging/vpn-border.desktop.in \
+  | gzip -n > packaging/vpn-border-0.1.4.tar.gz
 (cd packaging && makepkg -i)
 ```
 
@@ -169,6 +173,7 @@ Disable the unit first with `systemctl --user disable --now vpn-border.service`.
 ```bash
 rm -- "$HOME/.local/bin/vpn-border" \
   "${XDG_DATA_HOME:-$HOME/.local/share}/systemd/user/vpn-border.service" \
+  "${XDG_DATA_HOME:-$HOME/.local/share}/applications/local.vpn_border.desktop" \
   "$HOME/.local/share/vpn-border/config.ini.example" \
   "$HOME/.local/share/licenses/vpn-border/LICENSE"
 systemctl --user daemon-reload
