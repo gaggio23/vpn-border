@@ -4,7 +4,7 @@ vpn-border draws a click-through amber border around each monitor while a select
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: Plasma Wayland](https://img.shields.io/badge/platform-Plasma%20Wayland-blue.svg)](#supported-environment)
-<!-- Add the GitHub Actions badge after the repository URL is known and hosted CI is verified. -->
+[![CI](https://github.com/gaggio23/vpn-border/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gaggio23/vpn-border/actions/workflows/ci.yml)
 
 The current version is 0.1.4 (pre-1.0).
 
