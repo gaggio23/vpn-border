@@ -26,3 +26,40 @@ Review diagnostic output before sharing it. Remove profile UUIDs, connection nam
 ## Compatibility limits
 
 KWin controls stacking, including security-sensitive surfaces such as the lock screen. Other layer-shell overlays can affect visibility. The systemd user manager has one shared session environment per user. Automatic startup targets the active Plasma graphical session, while manually launched processes can use separate Wayland displays. Other compositor or distribution combinations require independent validation.
+
+## Desktop portal registration warning during login
+
+On some KDE Plasma and Qt configurations, the systemd journal may contain the following message during graphical session initialization:
+
+```text
+Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+```
+
+This behaviour has also been observed in native KDE components, including Plasma Shell, KDED and PowerDevil.
+
+### Impact
+
+No functional impact on vpn-border has been observed. The application does not depend on XDG Desktop Portal registration for VPN monitoring or border rendering.
+
+The following behaviours have been verified on an affected system:
+
+- Automatic startup after reboot.
+- Correct initial VPN state detection.
+- Border appearance while the VPN is connecting.
+- Persistent border while the VPN is connected.
+
+### Recommended action
+
+No corrective action is required if VPN monitoring and border rendering operate normally.
+
+Adding portal dependencies, introducing artificial startup delays or suppressing Qt log messages is not recommended.
+
+### Upstream reference
+
+[KDE Bug #513595](https://bugs.kde.org/show_bug.cgi?id=513595)
+
+### Affected environment
+
+Observed with vpn-border v0.1.4 on Arch Linux, KWin 6.8.3, Qt 6.12.1 and XDG Desktop Portal 1.22.1.
+
+This message is distinct from the missing application metadata warning addressed in vpn-border v0.1.4.
