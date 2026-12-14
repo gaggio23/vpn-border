@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.4 (unreleased)
+## 1.0.0 (2026-12-14)
+
+- Prepare the first stable release for Arch Linux x86-64, Plasma 6 on KWin Wayland and one NetworkManager VPN. Application behavior, configuration keys, defaults and paths are unchanged from v0.1.4.
+- Document the December 5–14 workstation observations, resource samples and Qt warnings.
+- Add rolling Arch compatibility checks alongside pinned CI and update Arch dependencies and migration instructions.
+
+## 0.1.4 (2026-12-05)
 
 - Give Qt a stable desktop ID before startup and install its hidden desktop entry for XDG Desktop Portal registration.
 

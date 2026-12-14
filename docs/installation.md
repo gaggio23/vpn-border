@@ -7,8 +7,10 @@ Build with a C++20 compiler, CMake 3.24+, Qt 6.8+ (Core, Gui, D-Bus and the Wayl
 On an up-to-date Arch Linux system, install any missing dependencies with:
 
 ```bash
-sudo pacman -S --needed base-devel cmake pkgconf qt6-base qt6-wayland layer-shell-qt wayland dbus networkmanager
+sudo pacman -S --needed base-devel cmake qt6-base layer-shell-qt wayland dbus networkmanager
 ```
+
+On current Arch, `base-devel` includes pkgconf and `qt6-base` provides Qt Test and the Wayland client platform plugin. The supported desktop is [Plasma 6 on KWin Wayland](../README.md#supported-environment).
 
 ## User-local install
 
@@ -28,15 +30,15 @@ This install needs no sudo once the dependencies are present. The example config
 
 ## Arch package from a local checkout
 
-The [PKGBUILD](../packaging/PKGBUILD) expects a locally generated source archive and skips its checksum for this workflow. The recipe is for building your own package and has no AUR or official package listing. From the root of a reviewed v0.1.4 checkout, archive the committed project files and build as your desktop user. Ignored and uncommitted files are excluded from the archive.
+The [PKGBUILD](../packaging/PKGBUILD) expects a locally generated source archive and skips its checksum for this workflow. Use this recipe only for your own trusted checkout. From the root of a clean, reviewed 1.0.0 checkout, archive the committed project files and build as your desktop user. Ignored and uncommitted files are excluded from the archive.
 
 ```bash
-git archive --format=tar --prefix=vpn-border-0.1.4/ HEAD \
-  | gzip -n > packaging/vpn-border-0.1.4.tar.gz
-(cd packaging && makepkg -i)
+git archive --format=tar --prefix=vpn-border-1.0.0/ HEAD \
+  | gzip -n > packaging/vpn-border-1.0.0.tar.gz
+(cd packaging && makepkg --cleanbuild --check)
 ```
 
-`makepkg -i` runs the automated test suites during the build and requests privileges to install the package. The app runs with normal desktop-user privileges. The package installs:
+This runs all CTest suites. For a fresh install, run `sudo pacman -U packaging/vpn-border-1.0.0-1-x86_64.pkg.tar.zst` with the default package destination and compression. For an existing installation, follow the migration steps below. The app runs with normal desktop-user privileges. The package installs:
 
 - `/usr/bin/vpn-border`
 - `/usr/lib/systemd/user/vpn-border.service`
@@ -46,7 +48,16 @@ git archive --format=tar --prefix=vpn-border-0.1.4/ HEAD \
 
 Both installations supply the hidden desktop entry that Qt uses for XDG Desktop Portal registration. `NoDisplay=true` keeps it out of application menus. The [systemd user unit](../README.md#automatic-startup) handles automatic startup.
 
-For a future distributed package, use a version-specific source archive from the published release. Verify that the archive matches the reviewed release commit and has the source directory the recipe expects. Compute its SHA-256 with `sha256sum`, record the verified value in `sha256sums` and run `makepkg --verifysource` before rebuilding the package.
+Installation leaves the service disabled on a fresh machine and installs only an example under `/usr/share`. For a new configuration, follow the [README](../README.md#configuration) using `/usr/share/vpn-border/config.ini.example` as the copy source. See the [release checklist](release.md) for the separate AUR proposal.
+
+## Migration to the Arch package
+
+Build and verify the package before interrupting the old instance. The same procedure applies to a reviewed AUR build after publication. Keep `${XDG_CONFIG_HOME:-$HOME/.config}/vpn-border/config.ini` unchanged. The v0.1.4 settings work as-is. Check `systemctl --user cat vpn-border.service`, `type -a vpn-border` and `pacman -Q vpn-border` first. Note whether the unit is enabled and running.
+
+1. For a pacman-managed installation, upgrade in place with `sudo pacman -U ./vpn-border-1.0.0-1-x86_64.pkg.tar.zst` from the package directory. The local and proposed AUR builds share the same package name. Skip step 2.
+2. For the user-local install above, follow the [user-local uninstall commands](#uninstall) including disabling the old unit. Close any foreground instance. Remove only the listed files that belong to that install, since local files can shadow the packaged ones. Then run the same `sudo pacman -U` command as in step 1.
+3. Run `hash -r` and `systemctl --user daemon-reload`. Check `command -v vpn-border` and `systemctl --user show -p FragmentPath -p ExecStart vpn-border.service` for the packaged paths above. Review any custom overrides.
+4. Restore the previous startup preference. If previously enabled, run `systemctl --user enable vpn-border.service`. If previously running, run `systemctl --user restart vpn-border.service` and check `systemctl --user status vpn-border.service`. Otherwise leave it stopped. Verify the installed version with `pacman -Q vpn-border`.
 
 ## Uninstall
 

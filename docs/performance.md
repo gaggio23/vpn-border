@@ -1,5 +1,22 @@
 # Performance
 
+## Daily use of v0.1.4
+
+The maintainer recorded these application CPU times on [one workstation during December 5–14, 2026](testing.md#daily-use-of-v014).
+
+| Session wall time | Cumulative CPU time |
+| --- | ---: |
+| 5 h 5 min | 3.657 s |
+| 15 h 35 min | 11.735 s |
+| 6 h 2 min | 3.649 s |
+| 4 h 39 min | 0.606814 s |
+
+Dividing CPU time by elapsed time gives session averages of approximately 0.0036–0.0209% of one logical CPU. Wall time may include suspension.
+
+The latest process snapshot showed RSS of 51,616 KiB, PSS of 10,476 KiB and zero swap (0 KiB). Private Clean was 196 KiB and Private Dirty was 7,804 KiB, giving USS of 8,000 KiB (7.81 MiB). Separately, systemd reported `MemoryCurrent` of 8,953,856 bytes and `MemoryPeak` of 11,812,864 bytes for the service.
+
+These samples cannot rule out memory leaks or quantify total compositor or GPU overhead.
+
 ## Physical desktop compositor samples
 
 The maintainer measured KWin with `pidstat` on Arch Linux x86-64 with KDE Plasma 6 on Wayland, KWin 6.8.3, Qt 6.12.1, LayerShellQt 6.8.3 and the proprietary NVIDIA graphics driver. The machine had 12 logical CPUs, a 1920×1080 display at 100% scaling and a 3840×2160 display at 170% scaling. The enabled border was one logical pixel wide.

@@ -4,7 +4,7 @@
 
 [`config.cpp`](../src/config.cpp) loads the INI file through QSettings. [`main.cpp`](../src/main.cpp) validates it before opening a display. Normal and preview modes each take a lock per Wayland display. SIGINT and SIGTERM trigger clean shutdown through the Qt event loop. Preview uses the configured appearance and bypasses VPN discovery. With no default file, it uses the built-in appearance. An explicit `--config` path must exist.
 
-In v0.1.4, the entry point sets Qt's desktop file name to `local.vpn_border` before constructing the GUI application. Qt can register with XDG Desktop Portal during platform initialization, so the matching `local.vpn_border.desktop` must be on the XDG application search path. The entry uses `NoDisplay=true` to stay out of application menus. A build-tree preview can still log a portal registration warning if the entry is unavailable. [XDG Desktop Portal Registry](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.host.portal.Registry.html)
+Since v0.1.4, the entry point sets Qt's desktop file name to `local.vpn_border` before constructing the GUI application. Qt can register with XDG Desktop Portal during platform initialization, so the matching `local.vpn_border.desktop` must be on the XDG application search path. The entry uses `NoDisplay=true` to stay out of application menus. A build-tree preview can still log a portal registration warning if the entry is unavailable. [XDG Desktop Portal Registry](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.host.portal.Registry.html)
 
 ## NetworkManager monitoring
 

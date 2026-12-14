@@ -6,7 +6,7 @@ vpn-border draws a click-through amber border around each monitor while a select
 [![Platform: Plasma Wayland](https://img.shields.io/badge/platform-Plasma%20Wayland-blue.svg)](#supported-environment)
 [![CI](https://github.com/gaggio23/vpn-border/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gaggio23/vpn-border/actions/workflows/ci.yml)
 
-The current version is 0.1.4 (pre-1.0).
+Version 1.0.0 keeps the v0.1.4 configuration format and behavior.
 
 ![Amber vpn-border preview around a monitor](docs/vpn-border.png)
 
@@ -18,7 +18,7 @@ vpn-border is a visual indicator. Network traffic continues independently of the
 
 ## Supported environment
 
-Validated on Arch Linux x86-64 with KDE Plasma 6, KWin on Wayland and NetworkManager. Your VPN must appear in NetworkManager as a profile of type `vpn`. The app runs as your desktop user. See the [physical desktop validation](docs/testing.md#physical-desktop-validation) for the tested setup and scenarios.
+Supported and validated on Arch Linux x86-64 with KDE Plasma 6, KWin on Wayland and NetworkManager. Your VPN must appear in NetworkManager as a profile of type `vpn`. The app runs as your desktop user. See the [physical desktop validation](docs/testing.md#physical-desktop-validation) for the tested setup and scenarios.
 
 ## Quick start
 
@@ -34,7 +34,7 @@ Press Ctrl+C to close the preview. With no configuration file, preview uses the 
 
 ## Installation
 
-The [user-local install](docs/installation.md#user-local-install) puts the executable in `~/.local/bin` and requires no sudo. For a system-wide Arch Linux installation, the [local-checkout PKGBUILD](docs/installation.md#arch-package-from-a-local-checkout) builds a package you can install with pacman. The recipe is provided for local builds.
+The [user-local install](docs/installation.md#user-local-install) puts the executable in `~/.local/bin` and requires no sudo. For a system-wide Arch Linux installation, the [local-checkout PKGBUILD](docs/installation.md#arch-package-from-a-local-checkout) builds a package you can install with pacman. See [migration](docs/installation.md#migration-to-the-arch-package) before switching from a user-local install.
 
 ## Configuration
 
@@ -72,7 +72,7 @@ After a configuration edit, run `systemctl --user restart vpn-border.service`. S
 
 ## Performance
 
-Monitoring is event-driven in steady state, and the app releases its border windows and buffers when hidden. Application samples recorded no CPU ticks during the measured idle intervals. KWin CPU varied across desktop workloads. See the [measurements and their limits](docs/performance.md).
+Monitoring is event-driven in steady state, and the app releases its border windows and buffers when hidden. During [daily use of v0.1.4](docs/testing.md#daily-use-of-v014), the maintainer recorded 107.18 hours across 17 completed sessions with no recorded crashes. KWin CPU varied across desktop workloads. See the [measurements and their limits](docs/performance.md).
 
 ## Known limitations
 

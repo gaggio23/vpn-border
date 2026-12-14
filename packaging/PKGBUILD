@@ -1,14 +1,17 @@
+# Maintainer: Andrea Gaggioli (https://github.com/gaggio23)
+
 pkgname=vpn-border
-pkgver=0.1.4
+pkgver=1.0.0
 pkgrel=1
 pkgdesc='Wayland monitor borders for a configured NetworkManager VPN'
+url='https://github.com/gaggio23/vpn-border'
 arch=('x86_64')
 license=('MIT')
-depends=('gcc-libs' 'glibc' 'layer-shell-qt' 'networkmanager' 'qt6-base' 'qt6-wayland' 'wayland')
-makedepends=('cmake' 'pkgconf')
+depends=('glibc' 'layer-shell-qt' 'libgcc' 'libstdc++' 'networkmanager' 'qt6-base' 'wayland')
+makedepends=('cmake')
 checkdepends=('dbus')
 source=("$pkgname-$pkgver.tar.gz")
-# The archive is generated from the local checkout as described in README.md.
+# The archive is generated from the local checkout as described in docs/installation.md.
 sha256sums=('SKIP')
 
 build() {
@@ -19,7 +22,7 @@ build() {
 }
 
 check() {
-    ctest --test-dir "$srcdir/build" --output-on-failure
+    ctest --test-dir "$srcdir/build" --output-on-failure --no-tests=error
 }
 
 package() {

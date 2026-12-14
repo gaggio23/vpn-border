@@ -1,0 +1,43 @@
+name: Rolling Arch Linux
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container:
+      # Follow current Arch packages. ci.yml retains the dated baseline.
+      image: archlinux/archlinux:base
+    steps:
+      - name: Upgrade Arch and install build and virtual compositor dependencies
+        run: |
+          pacman -Syu --noconfirm --needed cmake gcc make git pkgconf dbus qt6-base layer-shell-qt wayland kwin libkscreen systemd mesa ttf-dejavu
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=ON
+          cmake --build build --parallel 2
+      - name: Run automated tests
+        run: ctest --test-dir build --output-on-failure --no-tests=error --parallel 2
+      - name: Run isolated KWin checks as a desktop user
+        timeout-minutes: 3
+        run: |
+          useradd --create-home tester
+          install -m755 build/vpn-border /home/tester/vpn-border
+          install -m644 tests/manual/kwin-*.sh /home/tester/
+          cd /home/tester
+          runuser -u tester -- bash kwin-thin-edge.sh ./vpn-border
+          runuser -u tester -- timeout -k 2s 30s bash kwin-dismissal.sh ./vpn-border

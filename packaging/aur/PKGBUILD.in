@@ -1,0 +1,28 @@
+# Draft only. Add maintainer contact and verify the published archive before use.
+pkgname=vpn-border
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Wayland monitor borders for a configured NetworkManager VPN'
+url='https://github.com/gaggio23/vpn-border'
+arch=('x86_64')
+license=('MIT')
+depends=('glibc' 'layer-shell-qt' 'libgcc' 'libstdc++' 'networkmanager' 'qt6-base' 'wayland')
+makedepends=('cmake')
+checkdepends=('dbus')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('@VERIFIED_SHA256@')
+
+build() {
+    cmake -S "$srcdir/$pkgname-$pkgver" -B "$srcdir/build" \
+        -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_TESTING=ON
+    cmake --build "$srcdir/build"
+}
+
+check() {
+    ctest --test-dir "$srcdir/build" --output-on-failure --no-tests=error
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}

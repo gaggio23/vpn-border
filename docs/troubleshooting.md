@@ -62,4 +62,14 @@ Adding portal dependencies, introducing artificial startup delays or suppressing
 
 Observed with vpn-border v0.1.4 on Arch Linux, KWin 6.8.3, Qt 6.12.1 and XDG Desktop Portal 1.22.1.
 
-This message is distinct from the missing application metadata warning addressed in vpn-border v0.1.4.
+This message is distinct from the missing application metadata warning addressed in vpn-border v0.1.4. The registration warning persisted during the December 5–14 observation period.
+
+## Placeholder screen during display changes
+
+Qt occasionally logged the following during display or session lifecycle changes on v0.1.4.
+
+```text
+There are no outputs - creating placeholder screen
+```
+
+The maintainer reported no functional regression. If outputs and borders return normally, no action is needed. If a border stays missing, check the active outputs and the service status as above.
