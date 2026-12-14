@@ -33,11 +33,41 @@ jobs:
       - name: Run automated tests
         run: ctest --test-dir build --output-on-failure --no-tests=error --parallel 2
       - name: Run isolated KWin checks as a desktop user
+        id: kwin
         timeout-minutes: 3
         run: |
           useradd --create-home tester
           install -m755 build/vpn-border /home/tester/vpn-border
           install -m644 tests/manual/kwin-*.sh /home/tester/
           cd /home/tester
-          runuser -u tester -- bash kwin-thin-edge.sh ./vpn-border
-          runuser -u tester -- timeout -k 2s 30s bash kwin-dismissal.sh ./vpn-border
+          export KWIN_TEST_LOG_DIR=/tmp/kwin-tests
+          install -d -m700 -o tester "$KWIN_TEST_LOG_DIR"
+          # Arch ships KWin with cap_sys_nice=ep. Docker can deny execve
+          # when that capability is outside the container bounding set.
+          kwin=$(command -v kwin_wayland)
+          caps=$(getcap "$kwin")
+          echo "KWin file capabilities: $caps"
+          probe=0
+          runuser -u tester -- bash -c 'exec kwin_wayland --version' || probe=$?
+          echo "KWin execution probe status: $probe"
+          if [ "$probe" -eq 126 ] && [ "$caps" = "$kwin cap_sys_nice=ep" ] && ! capsh --has-b=cap_sys_nice; then
+            echo "Testing a copy of KWin without file capabilities"
+            install -Dm755 "$kwin" /tmp/kwin-bin/kwin_wayland
+            export PATH="/tmp/kwin-bin:$PATH"
+          fi
+          status=0
+          for test in thin-edge dismissal; do
+            runuser -u tester -- env PATH="$PATH" bash "kwin-$test.sh" ./vpn-border || {
+              result=$?
+              if [ "$status" -eq 0 ]; then status=$result; fi
+            }
+          done
+          exit "$status"
+      - name: Save isolated KWin diagnostics
+        if: failure() && steps.kwin.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kwin-diagnostics-${{ github.run_attempt }}
+          path: /tmp/kwin-tests/*/*.log
+          retention-days: 7
+          if-no-files-found: warn

@@ -33,7 +33,9 @@ Both scripts use temporary XDG directories, their own session bus and a virtual 
 
 The dismissal script starts preview without a system bus or VPN profile, checks duplicate preview rejection, and asks the test compositor to close the top strip. The trace must show a single dismissal followed by one replacement strip. [KWin close implementation](https://github.com/KDE/kwin/blob/v6.8.3/src/layershellv1window.cpp#L196)
 
-The scripts print the paths to their temporary logs. Inspect and redact diagnostic output before sharing it.
+Both scripts require the adjacent `kwin-common.sh` helper. They print their temporary log directories and report an early KWin exit or a readiness timeout before starting preview. On failure, inspect `kwin.log` and `environment.log` first. The rolling job attempts both checks, prints bounded log tails and retains the isolated logs in a `kwin-diagnostics-*` artifact for seven days. Inspect and redact diagnostic output before sharing it.
+
+Arch can ship `kwin_wayland` with `cap_sys_nice=ep`. When the test user's execution probe returns 126, that exact file capability is present and the container bounding set excludes it, the rolling job runs an ordinary executable copy without file capabilities. This leaves the packaged binary untouched and grants no container privileges. Check the probe status and executable path in the run log.
 
 ## Physical desktop validation
 
